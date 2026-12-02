@@ -288,7 +288,11 @@ class CatalogService:
         3. префикс + цифры;
         4. числовой код без ведущих нулей (``33`` → ``033``) — только если на
            числовой ключ приходится ровно один профиль во всём каталоге;
-        5. только цифры (последняя ступень, с той же защитой от неоднозначности).
+        5. только цифры — одно число подряд (последняя ступень, с той же защитой
+           от неоднозначности). Склейка чисел через разделитель запрещена:
+           ``Панели потолочные 1-2`` — это размер, а не код ``12``. Буквенный
+           префикс не проверяется: оператор пишет ``ЮП``/``АТ``/``ALS`` по
+           привычке, а каталог знает изделие под одним обозначением.
 
         Args:
             profile_names: List of profile names from Excel
@@ -412,19 +416,24 @@ class CatalogService:
                 # Stage 5: Digits match (LAST RESORT - only if unique AND profile doesn't exist in DB)
                 # This prevents false positives: if ПТ80 exists in DB, don't match it to СРЛ80
                 # Also prevents "80" from matching when multiple profiles have "80" (ПТ80, СРЛ80, СРМ480, etc.)
-                digits = self._extract_digits(clean_name)
-                if digits and digits in digits_lookup:
-                    matches = digits_lookup[digits]
-                    # Only use digits matching if:
-                    # 1. There's exactly one profile WITH PHOTOS with these digits
-                    # 2. There's exactly one profile IN TOTAL (with or without photos) with these digits
-                    # 3. The input name doesn't exist in DB (so it's not a known profile)
-                    if len(matches) == 1 and all_digits_count.get(digits, 0) == 1:
-                        input_lower = clean_name.lower()
-                        input_norm = normalize_text(clean_name)
-                        # Check if this exact profile name exists in DB
-                        if input_lower not in all_profile_names and input_norm not in all_profile_names_normalized:
-                            return matches[0]
+                # Склеивать несколько чисел нельзя: «1-2» — это размер панели,
+                # а не код «12». Буквенный префикс не проверяется: ЮП/АТ/ALS
+                # оператор пишет по привычке, изделие в каталоге одно.
+                runs = re.findall(r"\d+", clean_name)
+                if len(runs) == 1:
+                    digits = runs[0]
+                    if digits in digits_lookup:
+                        matches = digits_lookup[digits]
+                        # Only use digits matching if:
+                        # 1. There's exactly one profile WITH PHOTOS with these digits
+                        # 2. There's exactly one profile IN TOTAL (with or without photos) with these digits
+                        # 3. The input name doesn't exist in DB (so it's not a known profile)
+                        if len(matches) == 1 and all_digits_count.get(digits, 0) == 1:
+                            input_lower = clean_name.lower()
+                            input_norm = normalize_text(clean_name)
+                            # Check if this exact profile name exists in DB
+                            if input_lower not in all_profile_names and input_norm not in all_profile_names_normalized:
+                                return matches[0]
 
                 return None
 

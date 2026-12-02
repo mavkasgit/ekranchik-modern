@@ -313,3 +313,70 @@ async def test_numeric_match_keeps_profile_without_photo(images_dir, db_session)
     photos = await catalog_service.get_profiles_photos_batch(["33"], session=db_session)
 
     assert photos == {}
+
+
+async def test_photo_lookup_does_not_join_numbers_across_separators(images_dir, db_session):
+    """Размер из двух чисел — не код: «1-2» не становится трубой 12 мм.
+
+    Ячейка «Панели потолочные 1-2» — заготовка без артикула. Цифровая ступень
+    склеивала ``1`` и ``2`` в ``12`` и находила единственный профиль с такими
+    цифрами — «Кр.труба 12мм». Заготовка должна показывать заглушку.
+    """
+    db_session.add(_numeric_profile(images_dir, "Кр.труба 12мм"))
+    db_session.add(_numeric_profile(images_dir, "У5050"))
+    await db_session.flush()
+
+    cells = ["Панели потолочные 1-2", "панели ПТ-1-2", "1-2", "Бокс 50х50", "50х50"]
+
+    photos = await catalog_service.get_profiles_photos_batch(cells, session=db_session)
+
+    assert photos == {}
+
+
+async def test_photo_lookup_matches_article_with_other_prefix(images_dir, db_session):
+    """Префикс не проверяется: цифры важнее ЮП/АТ/ALS.
+
+    Оператор пишет `ЮП`/`АТ`/`ALS` по привычке, каталог знает изделие под
+    одним обозначением: `ЮП-1103` → `ALS-1103`, `ЮП-7314` → `АТ-7314`,
+    `ЮР-081` → `ЮП-081`. Опечатка `ASL` — тоже повод найти изделие.
+    """
+    db_session.add(_numeric_profile(images_dir, "ALS-1103"))
+    db_session.add(_numeric_profile(images_dir, "АТ-7314"))
+    db_session.add(_numeric_profile(images_dir, "ЮП-081"))
+    await db_session.flush()
+
+    cells = {
+        "ЮП-1103": "ALS-1103",
+        "ASL-1103": "ALS-1103",
+        "ЮП-7314": "АТ-7314",
+        "ЮР-081": "ЮП-081",
+    }
+
+    photos = await catalog_service.get_profiles_photos_batch(list(cells), session=db_session)
+
+    assert {cell: photos[cell]["name"] for cell in cells} == cells
+
+
+async def test_photo_lookup_keeps_digit_code_inside_description(images_dir, db_session):
+    """Код одним числом остаётся кодом: описание, обработка и звёздочка не мешают.
+
+    «Профиль алюминевый 362» и «314(Обезжиривание)» — записи книги, где число
+    и есть артикул; сужение цифровой ступени их не теряет.
+    """
+    for name in ("362", "314", "ЮП-460", "ЮП-3485"):
+        db_session.add(_numeric_profile(images_dir, name))
+    await db_session.flush()
+
+    cells = {
+        "Профиль алюминевый 362": "362",
+        "314(Обезжиривание)": "314",
+        "460": "ЮП-460",
+        "ЮП-3485 *": "ЮП-3485",
+        "ПТ-100 2.5м": "ПТ100",
+    }
+    db_session.add(_numeric_profile(images_dir, "ПТ100"))
+    await db_session.flush()
+
+    photos = await catalog_service.get_profiles_photos_batch(list(cells), session=db_session)
+
+    assert {cell: photos[cell]["name"] for cell in cells} == cells
