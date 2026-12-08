@@ -22,6 +22,10 @@ npm run report:photos   # сверка фото каталога по после
 не markdown-ссылкой: проверка `docs-links` в ktm2000 резолвит только файлы внутри
 своего репозитория и считает такую ссылку битой.
 
+Для ретро: логи сессий — `~/.local/share/opencode/opencode.db`, готовый дамп —
+`../harness/scripts/agents/session-dump.mjs`; ответы на `question` — в
+`session_part.state.content`.
+
 Docker для dev не нужен: `predev` (`scripts/ensure-dev-ports.js`) только
 освобождает порты :8013 и :5173 и Docker не запускает. Процессы Docker,
 занявшие эти порты, скрипт не трогает — если Docker понадобился, его
