@@ -139,10 +139,22 @@ describe("nextSortConfigs", () => {
     expect(third).toEqual([]);
   });
 
-  it("новый ключ добавляется в конец приоритетов", () => {
+  it("новый ключ становится главным, а прежний решает ничьи", () => {
     const sorts: SortConfig<"name" | "length">[] = [{ field: "name", order: "asc" }];
 
     expect(nextSortConfigs(sorts, "length")).toEqual([
+      { field: "length", order: "asc" },
+      { field: "name", order: "asc" },
+    ]);
+  });
+
+  it("клик по второстепенному ключу поднимает его на первое место", () => {
+    const sorts: SortConfig<"name" | "length">[] = [
+      { field: "length", order: "asc" },
+      { field: "name", order: "asc" },
+    ];
+
+    expect(nextSortConfigs(sorts, "name")).toEqual([
       { field: "name", order: "asc" },
       { field: "length", order: "asc" },
     ]);
@@ -155,7 +167,7 @@ describe("nextSortConfigs", () => {
     }
 
     expect(sorts).toHaveLength(MAX_SORT_FIELDS);
-    expect(sorts.map((config) => config.field)).toEqual(["b", "c", "d"]);
+    expect(sorts.map((config) => config.field)).toEqual(["d", "c", "b"]);
   });
 });
 

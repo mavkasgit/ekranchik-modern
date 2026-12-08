@@ -114,8 +114,12 @@ export function processTableRows<T, Field extends string>({
 }
 
 /**
- * Цикл клика по сортируемой колонке: нет → по возрастанию → по убыванию →
- * снята. Новый ключ добавляется в конец списка приоритетов.
+ * Клик по сортируемой колонке: нет → по возрастанию, и колонка становится
+ * главным ключом; повторный клик по главному ключу меняет направление и снимает
+ * его. Клик по второстепенному ключу поднимает его на первое место, сохраняя
+ * направление. Так выбранная колонка сразу задаёт порядок строк, а прежние
+ * ключи только решают ничьи; иначе уникальный артикул в первом ключе гасил бы
+ * любой новый клик.
  */
 export function nextSortConfigs<Field extends string>(
   prev: readonly SortConfig<Field>[],
@@ -123,24 +127,23 @@ export function nextSortConfigs<Field extends string>(
 ): SortConfig<Field>[] {
   const existing = prev.findIndex((config) => config.field === field);
   if (existing === -1) {
-    return appendWithinLimit(prev, { field, order: "asc" });
+    return prependWithinLimit(prev, { field, order: "asc" });
   }
 
-  const next = [...prev];
-  if (next[existing].order === "asc") {
-    next[existing] = { field, order: "desc" };
-  } else {
-    next.splice(existing, 1);
+  const active = prev[existing];
+  if (existing === 0) {
+    return active.order === "asc" ? [{ field, order: "desc" }, ...prev.slice(1)] : prev.slice(1);
   }
-  return next;
+
+  return [active, ...prev.filter((config) => config.field !== field)];
 }
 
-function appendWithinLimit<Field extends string>(
+function prependWithinLimit<Field extends string>(
   prev: readonly SortConfig<Field>[],
   config: SortConfig<Field>,
 ): SortConfig<Field>[] {
-  if (prev.length < MAX_SORT_FIELDS) return [...prev, config];
-  return [...prev.slice(prev.length - MAX_SORT_FIELDS + 1), config];
+  const rest = prev.length < MAX_SORT_FIELDS ? prev : prev.slice(0, MAX_SORT_FIELDS - 1);
+  return [config, ...rest];
 }
 
 /** Состояние сортировки колонки для `aria-sort` на `<th>`. */
