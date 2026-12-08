@@ -257,6 +257,16 @@ export function parseStoredPhoneLayout(raw: string | null): CatalogPhoneLayout {
 }
 
 /**
+ * Плотность десктопной сетки — как в каталоге сырья KTM: крупная, средняя,
+ * мелкая. Пустое или неизвестное значение читается как крупная.
+ */
+export type CatalogGridDensity = "large" | "medium" | "small";
+
+export function parseStoredGridDensity(raw: string | null): CatalogGridDensity {
+  return raw === "medium" || raw === "small" ? raw : "large";
+}
+
+/**
  * Фильтры из хранилища. Новый формат читает общий парсер; старый
  * (`catalog_filters` с полями `name`, `lengths`, `hasPhoto`, …) переводится
  * в те же три карты, чтобы обновление не теряло настройки оператора.

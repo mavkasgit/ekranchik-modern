@@ -7,6 +7,7 @@ import {
   catalogSearchText,
   filterCatalog,
   parseStoredColumnState,
+  parseStoredGridDensity,
   parseStoredPhoneLayout,
   parseStoredSorts,
   serializeSorts,
@@ -325,5 +326,19 @@ describe("parseStoredPhoneLayout", () => {
     expect(parseStoredPhoneLayout(null)).toBe("large");
     expect(parseStoredPhoneLayout("")).toBe("large");
     expect(parseStoredPhoneLayout("table")).toBe("large");
+  });
+});
+
+describe("parseStoredGridDensity", () => {
+  it("сохранённая плотность читается как есть", () => {
+    expect(parseStoredGridDensity("large")).toBe("large");
+    expect(parseStoredGridDensity("medium")).toBe("medium");
+    expect(parseStoredGridDensity("small")).toBe("small");
+  });
+
+  it("пусто и мусор — крупная сетка", () => {
+    expect(parseStoredGridDensity(null)).toBe("large");
+    expect(parseStoredGridDensity("")).toBe("large");
+    expect(parseStoredGridDensity("tiny")).toBe("large");
   });
 });

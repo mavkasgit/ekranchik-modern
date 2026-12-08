@@ -6,6 +6,8 @@ import {
   Grid,
   LayoutGrid,
   List,
+  Check,
+  ChevronDown,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -55,10 +57,12 @@ import {
   catalogFilterValues,
   filterCatalog,
   parseStoredColumnState,
+  parseStoredGridDensity,
   parseStoredPhoneLayout,
   parseStoredSorts,
   serializeSorts,
   type CatalogFilterField,
+  type CatalogGridDensity,
   type CatalogPhoneLayout,
   type CatalogSortField,
 } from "@/lib/domain/catalogView";
@@ -74,9 +78,20 @@ type ViewMode = "grid" | "table";
 const STORAGE_KEYS = {
   viewMode: "catalog_view_mode",
   phoneLayout: "catalog_phone_layout",
+  gridDensity: "catalog_grid_density",
   sorts: "catalog_sorts",
   filters: "catalog_filters",
 };
+
+// Плотности десктопной сетки повторяют каталог сырья KTM: подписи меню и
+// число колонок в одном описании. Мобильные колонки задаются отдельно.
+const GRID_DENSITY_OPTIONS: Record<CatalogGridDensity, { label: string; classes: string }> = {
+  large: { label: "Крупная", classes: "md:grid-cols-3 lg:grid-cols-4" },
+  medium: { label: "Средняя", classes: "md:grid-cols-4 lg:grid-cols-6" },
+  small: { label: "Мелкая", classes: "md:grid-cols-6 lg:grid-cols-8" },
+};
+
+const GRID_DENSITIES = Object.keys(GRID_DENSITY_OPTIONS) as CatalogGridDensity[];
 
 const LEGACY_SORT_KEYS = {
   sort: "catalog_sort",
@@ -100,6 +115,10 @@ function readViewMode(): ViewMode {
 
 function readPhoneLayout(): CatalogPhoneLayout {
   return parseStoredPhoneLayout(localStorage.getItem(STORAGE_KEYS.phoneLayout));
+}
+
+function readGridDensity(): CatalogGridDensity {
+  return parseStoredGridDensity(localStorage.getItem(STORAGE_KEYS.gridDensity));
 }
 
 function readSorts(): SortConfig<CatalogSortField>[] {
@@ -208,19 +227,19 @@ function LargeCardDetails({ profile }: { profile: Profile }) {
 }
 
 /**
- * Плитка витрины. `large` — мобильная крупная сетка: фото сверху на всю
- * карточку, под ним артикул, длина, наименование и количество. Переключение
- * только на телефоне (`max-md:`): на десктопе остаётся стандартная карточка,
- * поэтому оба блока данных живут в одной разметке, а лишний скрыт CSS.
+ * Плитка витрины. `large` — карточка-тайл: фото сверху на всю ширину, под ним
+ * артикул, длина, наименование и количество. На телефоне тайл включается
+ * переключателем крупной сетки, на десктопе сетка всегда тайловая (плотность
+ * задаётся отдельно), а список остаётся мобильным стандартным видом.
  */
 function ProfileCard({
   profile,
   onSelect,
-  variant = "standard",
+  variant,
 }: {
   profile: Profile;
   onSelect: (profile: Profile) => void;
-  variant?: CatalogPhoneLayout;
+  variant: CatalogPhoneLayout;
 }) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const thumbSrc = photoUrl(profile.photo_thumb, profile.photo_thumb_version);
@@ -232,22 +251,21 @@ function ProfileCard({
     <>
       <Card
         data-testid="profile-card"
-        className={cn(
-          "cursor-pointer transition-shadow hover:shadow-md",
-          large && "max-md:overflow-hidden",
-        )}
+        className="cursor-pointer overflow-hidden transition-shadow hover:shadow-md"
         onClick={() => onSelect(profile)}
       >
         <CardContent
           className={cn(
-            "flex gap-3 p-3 md:gap-4 md:p-4",
-            large && "max-md:flex-col max-md:gap-0 max-md:overflow-hidden max-md:p-0",
+            "flex",
+            large ? "flex-col gap-0 p-0" : "gap-3 p-3 md:flex-col md:gap-0 md:p-0",
           )}
         >
           <div
             className={cn(
-              "flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted",
-              large && "max-md:aspect-[4/3] max-md:h-auto max-md:w-full max-md:rounded-none",
+              "flex flex-shrink-0 items-center justify-center overflow-hidden bg-muted",
+              large
+                ? "aspect-[4/3] w-full"
+                : "h-20 w-20 rounded-md md:aspect-[4/3] md:h-auto md:w-full md:rounded-none",
             )}
           >
             {thumbSrc ? (
@@ -265,10 +283,7 @@ function ProfileCard({
                   alt={profile.name}
                   loading="lazy"
                   decoding="async"
-                  className={cn(
-                    "max-h-full max-w-full object-contain",
-                    large && "max-md:h-full max-md:w-full",
-                  )}
+                  className="h-full w-full object-contain"
                 />
               </button>
             ) : (
@@ -276,14 +291,20 @@ function ProfileCard({
             )}
           </div>
 
-          {large && (
-            <div className="hidden w-full min-w-0 space-y-1 p-2 max-md:block">
+          {large ? (
+            <div className="w-full min-w-0 space-y-1 p-2">
               <LargeCardDetails profile={profile} />
             </div>
+          ) : (
+            <>
+              <div className="hidden w-full min-w-0 space-y-1 p-2 md:block">
+                <LargeCardDetails profile={profile} />
+              </div>
+              <div className="min-w-0 flex-1 md:hidden">
+                <StandardCardDetails profile={profile} />
+              </div>
+            </>
           )}
-          <div className={cn("min-w-0 flex-1", large && "max-md:hidden")}>
-            <StandardCardDetails profile={profile} />
-          </div>
         </CardContent>
       </Card>
 
@@ -405,14 +426,45 @@ function ProfileDialog({ profile, onClose }: { profile: Profile; onClose: () => 
   );
 }
 
-function CatalogSkeleton() {
+/**
+ * Скелетон повторяет сетку и форму карточки: иначе при «мелкой» плотности
+ * первые кадры показывают две широкие заглушки и дёргаются при данных.
+ */
+function CatalogSkeleton({
+  variant,
+  density,
+  twoColumnPhone,
+}: {
+  variant: CatalogPhoneLayout;
+  density: CatalogGridDensity;
+  twoColumnPhone: boolean;
+}) {
+  const large = variant === "large";
   return (
-    <div className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-      {[...Array(6)].map((_, index) => (
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4",
+        twoColumnPhone && "max-md:grid-cols-2",
+        GRID_DENSITY_OPTIONS[density].classes,
+      )}
+    >
+      {[...Array(8)].map((_, index) => (
         <Card key={index}>
-          <CardContent className="flex gap-4 p-4">
-            <Skeleton className="h-20 w-20 rounded-md" />
-            <div className="flex-1 space-y-2">
+          <CardContent
+            className={cn(
+              "flex",
+              large ? "flex-col gap-0 p-0" : "gap-3 p-3 md:flex-col md:gap-0 md:p-0",
+            )}
+          >
+            <Skeleton
+              className={cn(
+                "bg-muted",
+                large
+                  ? "aspect-[4/3] w-full rounded-none"
+                  : "h-20 w-20 rounded-md md:aspect-[4/3] md:h-auto md:w-full md:rounded-none",
+              )}
+            />
+            <div className="min-w-0 flex-1 space-y-2 p-2 md:w-full">
               <Skeleton className="h-5 w-3/4" />
               <Skeleton className="h-4 w-1/2" />
             </div>
@@ -431,13 +483,14 @@ export default function Catalog() {
 
   const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
   const [phoneLayout, setPhoneLayout] = useState<CatalogPhoneLayout>(readPhoneLayout);
+  const [gridDensity, setGridDensity] = useState<CatalogGridDensity>(readGridDensity);
   const [sorts, setSorts] = useState<SortConfig<CatalogSortField>[]>(readSorts);
   const columnState = useSortableColumnFilters<CatalogFilterField>(readColumnState);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
-  // Крупная сетка действует только на телефоне (`max-md:` в карточке), на
-  // десктопе остаются плитка 3 колонки и таблица.
-  const largeCards = phoneLayout === "large";
+  // На телефоне крупная сетка — две колонки; на десктопе число колонок
+  // задаёт плотность, эта переменная на ≥ md не действует.
+  const twoColumnPhone = phoneLayout === "large";
 
   const { data: profiles, isLoading, isError, isFetching, refetch } = useCatalogAll();
 
@@ -448,6 +501,10 @@ export default function Catalog() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.phoneLayout, phoneLayout);
   }, [phoneLayout]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.gridDensity, gridDensity);
+  }, [gridDensity]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.sorts, serializeSorts(sorts));
@@ -513,15 +570,42 @@ export default function Catalog() {
             )}
           </div>
           <div className="hidden items-center gap-2 md:flex">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setViewMode("grid")}
-              className={viewMode === "grid" ? "bg-accent" : ""}
-              title="Плитка"
-            >
-              <Grid className="h-4 w-4" />
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  onClick={() => setViewMode("grid")}
+                  className={viewMode === "grid" ? "bg-accent" : ""}
+                  title="Плитка"
+                >
+                  <Grid className="mr-2 h-4 w-4" />
+                  Плитка
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    · {GRID_DENSITY_OPTIONS[gridDensity].label.toLowerCase()}
+                  </span>
+                  <ChevronDown className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {GRID_DENSITIES.map((density) => (
+                  <DropdownMenuItem
+                    key={density}
+                    onClick={() => {
+                      setViewMode("grid");
+                      setGridDensity(density);
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        gridDensity === density ? "opacity-100" : "opacity-0",
+                      )}
+                    />
+                    {GRID_DENSITY_OPTIONS[density].label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               variant="outline"
               size="icon"
@@ -656,7 +740,13 @@ export default function Catalog() {
         )}
       </div>
 
-      {isLoading && <CatalogSkeleton />}
+      {isLoading && (
+        <CatalogSkeleton
+          variant={phoneLayout}
+          density={gridDensity}
+          twoColumnPhone={twoColumnPhone}
+        />
+      )}
 
       {!isLoading && isError && (
         <div className="py-12 text-center text-muted-foreground">
@@ -678,8 +768,9 @@ export default function Catalog() {
         <>
           <div
             className={cn(
-              "grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3",
-              largeCards && "max-md:grid-cols-2",
+              "grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4",
+              twoColumnPhone && "max-md:grid-cols-2",
+              GRID_DENSITY_OPTIONS[gridDensity].classes,
               viewMode === "table" && "md:hidden",
             )}
           >
