@@ -560,7 +560,7 @@ export default function Catalog() {
   return (
     <div className="container mx-auto max-w-6xl p-4 md:p-6">
       <div className="mb-4 md:mb-6">
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-4 flex items-center gap-2">
           <div className="flex items-center gap-2 md:gap-4">
             <h1 className="text-xl font-bold md:text-2xl">Каталог артикулов</h1>
             {!isLoading && !isError && (
@@ -569,6 +569,32 @@ export default function Catalog() {
               </Badge>
             )}
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 md:flex-nowrap md:gap-4">
+          <div className="relative min-w-0 flex-1 basis-full md:basis-auto">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Поиск по артикулу, наименованию и примечанию..."
+              value={queryInput}
+              onChange={(event) => changeQuery(event.target.value)}
+              className="pl-10 pr-10"
+            />
+            {queryInput && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
+                onClick={() => changeQuery("")}
+                title="Очистить поиск"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+
+          {/* Режимы плитки/таблицы стоят в одном ряду с поиском, фильтрами и
+              сортировкой: на десктопе одна строка инструментов. */}
           <div className="hidden items-center gap-2 md:flex">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -579,7 +605,7 @@ export default function Catalog() {
                   title="Плитка"
                 >
                   <Grid className="mr-2 h-4 w-4" />
-                  Плитка
+                  <span className="hidden lg:inline">Плитка</span>
                   <span className="ml-1 text-xs font-normal text-muted-foreground">
                     · {GRID_DENSITY_OPTIONS[gridDensity].label.toLowerCase()}
                   </span>
@@ -615,29 +641,6 @@ export default function Catalog() {
             >
               <List className="h-4 w-4" />
             </Button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 md:flex-nowrap md:gap-4">
-          <div className="relative min-w-0 flex-1 basis-full md:basis-auto">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Поиск по артикулу, наименованию и примечанию..."
-              value={queryInput}
-              onChange={(event) => changeQuery(event.target.value)}
-              className="pl-10 pr-10"
-            />
-            {queryInput && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
-                onClick={() => changeQuery("")}
-                title="Очистить поиск"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
           </div>
 
           {/* Таблица живёт только на десктопе; на телефоне переключатель
@@ -681,8 +684,8 @@ export default function Catalog() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="rounded-r-none border-r-0">
-                  <ArrowUpDown className="h-4 w-4 md:mr-2" />
-                  <span className="hidden md:inline">Сортировка</span>
+                  <ArrowUpDown className="h-4 w-4 lg:mr-2" />
+                  <span className="hidden lg:inline">Сортировка</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-w-56">

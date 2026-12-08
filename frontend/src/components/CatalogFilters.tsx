@@ -83,7 +83,7 @@ export function CatalogFilterPanel<Field extends string>({
         title="Фильтры"
       >
         <Filter className={cn("h-4 w-4 md:mr-2", filterCount > 0 && "text-primary")} />
-        <span className="hidden md:inline">Фильтры</span>
+        <span className="hidden lg:inline">Фильтры</span>
         {filterCount > 0 && (
           <Badge variant="secondary" className="ml-2">
             {filterCount}
