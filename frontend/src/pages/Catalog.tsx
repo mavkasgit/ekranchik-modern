@@ -4,6 +4,7 @@ import {
   Image as ImageIcon,
   X,
   Grid,
+  LayoutGrid,
   List,
   ArrowUpDown,
   ArrowUp,
@@ -54,21 +55,25 @@ import {
   catalogFilterValues,
   filterCatalog,
   parseStoredColumnState,
+  parseStoredPhoneLayout,
   parseStoredSorts,
   serializeSorts,
   type CatalogFilterField,
+  type CatalogPhoneLayout,
   type CatalogSortField,
 } from "@/lib/domain/catalogView";
 import { serializeColumnFilterState } from "@/lib/domain/columnFilters";
 import { isDefaultSort, nextSortConfigs, type SortConfig } from "@/lib/domain/tableQuery";
+import { cn } from "@/lib/utils";
 
 type ViewMode = "grid" | "table";
 
-// Ключи с префиксом каталога: режим, сортировка и фильтры переживают
+// Ключи с префиксом каталога: режимы, сортировка и фильтры переживают
 // перезагрузку киоска. Старые записи (один ключ сортировки и старый формат
 // фильтров) читаются, чтобы обновление не сбрасывало настройки оператора.
 const STORAGE_KEYS = {
   viewMode: "catalog_view_mode",
+  phoneLayout: "catalog_phone_layout",
   sorts: "catalog_sorts",
   filters: "catalog_filters",
 };
@@ -91,6 +96,10 @@ const SORT_LABELS: Record<CatalogSortField, string> = {
 
 function readViewMode(): ViewMode {
   return localStorage.getItem(STORAGE_KEYS.viewMode) === "table" ? "table" : "grid";
+}
+
+function readPhoneLayout(): CatalogPhoneLayout {
+  return parseStoredPhoneLayout(localStorage.getItem(STORAGE_KEYS.phoneLayout));
 }
 
 function readSorts(): SortConfig<CatalogSortField>[] {
@@ -156,28 +165,91 @@ function renderCell(profile: Profile, field: CatalogFilterField) {
   }
 }
 
-/** Плитка витрины: фото, артикул, наименование, бейджи и примечание. */
+/** Данные артикула в стандартной карточке: бейджи и примечание. */
+function StandardCardDetails({ profile }: { profile: Profile }) {
+  return (
+    <>
+      <p className="text-xs text-muted-foreground">Артикул</p>
+      <h3 className="truncate font-medium">{profile.name}</h3>
+      {profile.description && (
+        <p className="truncate text-sm text-muted-foreground">{profile.description}</p>
+      )}
+      <div className="mt-1 flex flex-wrap gap-2">
+        {profile.quantity_per_hanger !== null && (
+          <Badge variant="secondary">{profile.quantity_per_hanger} шт/подв</Badge>
+        )}
+        {profile.length !== null && <Badge variant="outline">{profile.length} мм</Badge>}
+      </div>
+      {profile.notes && (
+        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{profile.notes}</p>
+      )}
+    </>
+  );
+}
+
+/** Данные артикула в крупной сетке: компактно и без примечания. */
+function LargeCardDetails({ profile }: { profile: Profile }) {
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-1">
+        <h3 className="truncate text-sm font-semibold">{profile.name}</h3>
+        {profile.length !== null && (
+          <span className="shrink-0 text-[11px] text-muted-foreground">{profile.length} мм</span>
+        )}
+      </div>
+      {profile.description && (
+        <p className="truncate text-xs text-muted-foreground">{profile.description}</p>
+      )}
+      {profile.quantity_per_hanger !== null && (
+        <p className="text-[11px] text-muted-foreground">{profile.quantity_per_hanger} шт/подв</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * Плитка витрины. `large` — мобильная крупная сетка: фото сверху на всю
+ * карточку, под ним артикул, длина, наименование и количество. Переключение
+ * только на телефоне (`max-md:`): на десктопе остаётся стандартная карточка,
+ * поэтому оба блока данных живут в одной разметке, а лишний скрыт CSS.
+ */
 function ProfileCard({
   profile,
   onSelect,
+  variant = "standard",
 }: {
   profile: Profile;
   onSelect: (profile: Profile) => void;
+  variant?: CatalogPhoneLayout;
 }) {
   const [photoOpen, setPhotoOpen] = useState(false);
   const thumbSrc = photoUrl(profile.photo_thumb, profile.photo_thumb_version);
   // Просмотрщик показывает полное фото; если его нет — превью.
   const photoSrc = photoUrl(profile.photo_full, profile.photo_full_version) ?? thumbSrc;
+  const large = variant === "large";
 
   return (
     <>
       <Card
         data-testid="profile-card"
-        className="cursor-pointer transition-shadow hover:shadow-md"
+        className={cn(
+          "cursor-pointer transition-shadow hover:shadow-md",
+          large && "max-md:overflow-hidden",
+        )}
         onClick={() => onSelect(profile)}
       >
-        <CardContent className="flex gap-3 p-3 md:gap-4 md:p-4">
-          <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
+        <CardContent
+          className={cn(
+            "flex gap-3 p-3 md:gap-4 md:p-4",
+            large && "max-md:flex-col max-md:gap-0 max-md:overflow-hidden max-md:p-0",
+          )}
+        >
+          <div
+            className={cn(
+              "flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted",
+              large && "max-md:aspect-[4/3] max-md:h-auto max-md:w-full max-md:rounded-none",
+            )}
+          >
             {thumbSrc ? (
               <button
                 type="button"
@@ -200,21 +272,14 @@ function ProfileCard({
               <ImageIcon className="h-8 w-8 text-muted-foreground" />
             )}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-muted-foreground">Артикул</p>
-            <h3 className="truncate font-medium">{profile.name}</h3>
-            {profile.description && (
-              <p className="truncate text-sm text-muted-foreground">{profile.description}</p>
-            )}
-            <div className="mt-1 flex flex-wrap gap-2">
-              {profile.quantity_per_hanger !== null && (
-                <Badge variant="secondary">{profile.quantity_per_hanger} шт/подв</Badge>
-              )}
-              {profile.length !== null && <Badge variant="outline">{profile.length} мм</Badge>}
+
+          {large && (
+            <div className="hidden w-full min-w-0 space-y-1 p-2 max-md:block">
+              <LargeCardDetails profile={profile} />
             </div>
-            {profile.notes && (
-              <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{profile.notes}</p>
-            )}
+          )}
+          <div className={cn("min-w-0 flex-1", large && "max-md:hidden")}>
+            <StandardCardDetails profile={profile} />
           </div>
         </CardContent>
       </Card>
@@ -362,15 +427,24 @@ export default function Catalog() {
   const queryTimer = useRef<number | undefined>(undefined);
 
   const [viewMode, setViewMode] = useState<ViewMode>(readViewMode);
+  const [phoneLayout, setPhoneLayout] = useState<CatalogPhoneLayout>(readPhoneLayout);
   const [sorts, setSorts] = useState<SortConfig<CatalogSortField>[]>(readSorts);
   const columnState = useSortableColumnFilters<CatalogFilterField>(readColumnState);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Крупная сетка действует только на телефоне (`max-md:` в карточке), на
+  // десктопе остаются плитка 3 колонки и таблица.
+  const largeCards = phoneLayout === "large";
 
   const { data: profiles, isLoading, isError, isFetching, refetch } = useCatalogAll();
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.viewMode, viewMode);
   }, [viewMode]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.phoneLayout, phoneLayout);
+  }, [phoneLayout]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.sorts, serializeSorts(sorts));
@@ -479,8 +553,33 @@ export default function Catalog() {
             )}
           </div>
 
+          {/* Таблица живёт только на десктопе; на телефоне переключатель
+              выбирает вид плитки. */}
+          <div className="flex shrink-0 rounded-md border p-0.5 md:hidden">
+            <Button
+              variant={phoneLayout === "large" ? "secondary" : "ghost"}
+              size="icon"
+              className="h-8 w-9 rounded-sm"
+              onClick={() => setPhoneLayout("large")}
+              aria-pressed={phoneLayout === "large"}
+              title="Крупная сетка"
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </Button>
+            <Button
+              variant={phoneLayout === "standard" ? "secondary" : "ghost"}
+              size="icon"
+              className="h-8 w-9 rounded-sm"
+              onClick={() => setPhoneLayout("standard")}
+              aria-pressed={phoneLayout === "standard"}
+              title="Стандартный вид"
+            >
+              <List className="h-4 w-4" />
+            </Button>
+          </div>
+
           {/* В таблице фильтры открываются из заголовков колонок; кнопка нужна
-              плитке, а на телефоне плитка — единственный режим. */}
+              плитке. */}
           <div className={viewMode === "table" ? "md:hidden" : undefined}>
             <CatalogFilterPanel
               columns={CATALOG_COLUMNS}
@@ -575,14 +674,17 @@ export default function Catalog() {
       {!isLoading && !isError && displayData.length > 0 && (
         <>
           <div
-            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3 ${
-              viewMode === "table" ? "md:hidden" : ""
-            }`}
+            className={cn(
+              "grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-3",
+              largeCards && "max-md:grid-cols-2",
+              viewMode === "table" && "md:hidden",
+            )}
           >
             {displayData.map((profile) => (
               <ProfileCard
                 key={profile.id}
                 profile={profile}
+                variant={phoneLayout}
                 onSelect={() => setSelectedId(profile.id)}
               />
             ))}

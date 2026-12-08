@@ -7,6 +7,7 @@ import {
   catalogSearchText,
   filterCatalog,
   parseStoredColumnState,
+  parseStoredPhoneLayout,
   parseStoredSorts,
   serializeSorts,
   type CatalogColumnFilterState,
@@ -311,5 +312,18 @@ describe("parseStoredColumnState", () => {
     });
 
     expect(parseStoredColumnState(raw)).toEqual(emptyColumnFilterState());
+  });
+});
+
+describe("parseStoredPhoneLayout", () => {
+  it("сохранённый выбор оператора читается как есть", () => {
+    expect(parseStoredPhoneLayout("large")).toBe("large");
+    expect(parseStoredPhoneLayout("standard")).toBe("standard");
+  });
+
+  it("пусто и мусор — крупная сетка по умолчанию", () => {
+    expect(parseStoredPhoneLayout(null)).toBe("large");
+    expect(parseStoredPhoneLayout("")).toBe("large");
+    expect(parseStoredPhoneLayout("table")).toBe("large");
   });
 });

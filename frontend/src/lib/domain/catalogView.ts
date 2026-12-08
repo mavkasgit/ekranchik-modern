@@ -246,6 +246,17 @@ export function serializeSorts(sorts: readonly SortConfig<CatalogSortField>[]): 
 }
 
 /**
+ * Вид карточки на телефоне. `large` — крупная сетка (две колонки, фото
+ * сверху), `standard` — карточка списком. Пустое или неизвестное значение
+ * читается как крупная сетка: это режим по умолчанию для телефона.
+ */
+export type CatalogPhoneLayout = "large" | "standard";
+
+export function parseStoredPhoneLayout(raw: string | null): CatalogPhoneLayout {
+  return raw === "standard" ? "standard" : "large";
+}
+
+/**
  * Фильтры из хранилища. Новый формат читает общий парсер; старый
  * (`catalog_filters` с полями `name`, `lengths`, `hasPhoto`, …) переводится
  * в те же три карты, чтобы обновление не теряло настройки оператора.
