@@ -265,7 +265,10 @@ function ProfileCard({
                   alt={profile.name}
                   loading="lazy"
                   decoding="async"
-                  className="max-h-full max-w-full object-contain"
+                  className={cn(
+                    "max-h-full max-w-full object-contain",
+                    large && "max-md:h-full max-md:w-full",
+                  )}
                 />
               </button>
             ) : (
