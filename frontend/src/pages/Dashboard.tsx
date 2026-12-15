@@ -75,6 +75,7 @@ import { planPhotoSlot, type PhotoSlotPlan } from "@/lib/domain/photoSlot";
 import { profileText } from "@/lib/domain/profile";
 import { fileName, pathHint } from "@/lib/domain/bookPath";
 import { formatClock, formatLocalized } from "@/lib/domain/time";
+import { scrollSurfacesToTop } from "@/lib/scrollReturn";
 import { currentFullscreenElement, useFullscreenElement } from "@/lib/useFullscreenElement";
 import { BathForecast } from "@/components/BathForecastTable";
 import { dashboardApi } from "@/api/dashboard";
@@ -1184,6 +1185,7 @@ function DataTable({
   showEntryExit = false,
   ariaLabel,
   markShortPhotos = false,
+  scrollRef,
 }: {
   data: HangerData[];
   /** Справочник цветов из API: код в ячейке, название в подсказке. */
@@ -1195,6 +1197,8 @@ function DataTable({
   ariaLabel?: string;
   /** ?stress: обвести снимки, сжатые по ширине слота. */
   markShortPhotos?: boolean;
+  /** Область прокрутки таблицы — для возврата наверх при обновлении. */
+  scrollRef?: React.Ref<HTMLDivElement>;
 }) {
   // Бюджет колонок считан под киоск 1024×768: таблице достаётся 773 px, и
   // сумма треков не должна её превышать, иначе «Цвет» уезжает за край.
@@ -1210,6 +1214,7 @@ function DataTable({
 
   return (
     <div
+      ref={scrollRef}
       className={`overflow-auto text-sm border border-slate-200 dark:border-slate-800 ${isFullscreen ? "max-h-screen rounded-none border-none" : "rounded-md max-h-[500px]"}`}
     >
       {/* Роли ARIA поверх grid-рисования: экранный диктор и e2e читают строку
@@ -1324,12 +1329,15 @@ function SidebarQueueTable({
   colors,
   isLoading,
   isFullscreen = false,
+  scrollRef,
 }: {
   data?: HangerData[];
   /** Справочник цветов из API: точка в строке и её подсказка. */
   colors: readonly ColorSpec[];
   isLoading: boolean;
   isFullscreen?: boolean;
+  /** Область прокрутки очереди — для возврата наверх при обновлении. */
+  scrollRef?: React.Ref<HTMLDivElement>;
 }) {
   const filteredData = useMemo(() => {
     const nonEmpty = data?.filter((hanger) => !isBlankRow(hanger)) || [];
@@ -1362,7 +1370,7 @@ function SidebarQueueTable({
             ))}
           </div>
         ) : filteredData.length > 0 ? (
-          <div className="overflow-auto text-[11px] flex-1 min-h-0 h-full">
+          <div ref={scrollRef} className="overflow-auto text-[11px] flex-1 min-h-0 h-full">
             <Table>
               <TableHeader className="sticky top-0 bg-muted z-10 text-[12px] font-semibold text-foreground/85 tracking-tight">
                 <TableRow>
@@ -1670,6 +1678,35 @@ export default function Dashboard() {
   const prevUnloadDataRef = useRef<any[]>([]);
   const prevSimLoadingKeyRef = useRef("");
   const prevSimUnloadKeyRef = useRef("");
+  const loadingTableScrollRef = useRef<HTMLDivElement>(null);
+  const unloadTableScrollRef = useRef<HTMLDivElement>(null);
+  const sidebarScrollRef = useRef<HTMLDivElement>(null);
+
+  // Новая строка приходит сверху очереди: в полноэкранном режиме возвращаем
+  // наверх страницу и все области прокрутки дашборда, иначе прокрутка остаётся
+  // внизу и строку не видно. В окне прокрутку не трогаем: там оператор листает
+  // фильтры и «Последние 100» намеренно.
+  // Сам сброс делаем в useLayoutEffect после вставки строк в DOM: браузерное
+  // «scroll anchoring» иначе возвращает прежнюю позицию, удерживая старую строку.
+  const [scrollResetRevision, setScrollResetRevision] = useState(0);
+  const returnDashboardToTop = useCallback(() => {
+    if (!isFullscreen) return;
+    setScrollResetRevision((revision) => revision + 1);
+  }, [isFullscreen]);
+
+  useLayoutEffect(() => {
+    if (scrollResetRevision === 0) return;
+    const page = typeof document !== "undefined" ? document : null;
+    scrollSurfacesToTop([
+      typeof window !== "undefined" ? window : null,
+      page?.scrollingElement ?? null,
+      page?.documentElement ?? null,
+      page?.body ?? null,
+      loadingTableScrollRef.current,
+      unloadTableScrollRef.current,
+      sidebarScrollRef.current,
+    ]);
+  }, [scrollResetRevision]);
 
   // Таймер автовозврата в fullscreen
   const [autoReturnCountdown, setAutoReturnCountdown] = useState<number | null>(null);
@@ -1994,6 +2031,7 @@ export default function Dashboard() {
           if (hasActualChanges) {
             // Show blue highlight only if there are actual changes
             setHasNewRows(true);
+            returnDashboardToTop();
             prevDataRef.current = newData;
             // Auto-hide highlight after 3 seconds
             setTimeout(() => setHasNewRows(false), 3000);
@@ -2002,7 +2040,7 @@ export default function Dashboard() {
       }
       lastModifiedRef.current = newModified;
     }
-  }, [fileStatus?.last_modified, refetch]);
+  }, [fileStatus?.last_modified, refetch, returnDashboardToTop]);
 
   // Track unload events changes
   useEffect(() => {
@@ -2088,8 +2126,9 @@ export default function Dashboard() {
     prevSimLoadingKeyRef.current = simLoadingKey;
 
     setHasNewRows(true);
+    returnDashboardToTop();
     setTimeout(() => setHasNewRows(false), SIM_BLINK_MS);
-  }, [testMode, simLoadingKey]);
+  }, [testMode, simLoadingKey, returnDashboardToTop]);
 
   useEffect(() => {
     if (testMode !== "sim" || simUnloadKey === prevSimUnloadKeyRef.current) return;
@@ -2311,6 +2350,7 @@ export default function Dashboard() {
                       isFullscreen={isFullscreen}
                       ariaLabel="Очередь загрузки"
                       markShortPhotos={Boolean(stressRows)}
+                      scrollRef={loadingTableScrollRef}
                     />
                   ) : (
                     <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -2370,6 +2410,7 @@ export default function Dashboard() {
                         showEntryExit
                         ariaLabel="Выгрузка"
                         markShortPhotos={Boolean(stressRows)}
+                        scrollRef={unloadTableScrollRef}
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -2390,6 +2431,7 @@ export default function Dashboard() {
             colors={colors}
             isLoading={testMode ? false : isLoadingAll}
             isFullscreen={isFullscreen}
+            scrollRef={sidebarScrollRef}
           />
         </div>
       </div>
