@@ -4,7 +4,7 @@ import "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Builtin
 // Три уровня проверки (dev-quality-gates):
 //   pre-commit  — быстрые шаги из steps по staged-файлам, с автофиксом;
 //   pre-push    — те же проверки на всём пуше + дорогие шаги (knip, tsc);
-//   check       — агрегатная команда для CI: mise run check (hk run check --all).
+//   check       — агрегатная команда локального прогона: mise run check (hk run check --all).
 
 local oxlint = (Step) {
   glob = List("**/*.{js,jsx,mjs,mts,ts,tsx}")

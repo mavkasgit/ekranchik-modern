@@ -34,7 +34,7 @@ Docker для dev не нужен: `predev` (`scripts/ensure-dev-ports.js`) то
 ### mise
 
 Версии toolchain (Node, ruff, hk, линтеры) — только в корневом `mise.toml`;
-`mise.lock` фиксирует их для CI. Python 3.14 живёт в `backend/.venv`, и mise
+`mise.lock` фиксирует их. Python 3.14 живёт в `backend/.venv`, и mise
 активирует его директивой `_.python.venv` — поэтому `python` в задачах не
 зависит от системного PATH.
 
@@ -44,7 +44,7 @@ mise run install             # npm ci + frontend ci + backend/.venv
 mise run dev                 # локальный стенд :8013 + :5173
 mise run test                # pytest + vitest
 mise run check               # быстрый ярус гейта (алиас npm run gate:fast)
-npm run gate                 # полный гейт; ровно это запускает CI
+npm run gate                 # полный гейт
 ```
 
 Проверка изменения — бэкенд:
@@ -69,7 +69,7 @@ E2E (`npm run test:e2e`) требует запуска фронтенда и Chr
 ## Проверки перед сдачей
 
 ```bash
-npm run gate       # полный гейт; то же запускает CI (.github/workflows/check.yml)
+npm run gate       # полный гейт
 npm run gate:fast  # быстрый ярус: статика по репозиторию, офлайн, ≤ 60 с
 npm run prove-checks  # доказать красный ход шагов: нарушение → fail → откат дерева
 npm run fix        # безопасные автофиксы, затем перечитать дифф
@@ -87,22 +87,19 @@ mise run hooks     # один раз на клон: core.hooksPath=.githooks (pr
   `mise lock`), `dist-exe/`, `dist-full/`, `frontend/dist/`, `journal*/`,
   `static/` (данные стенда).
 - Сообщения коммитов — Conventional Commits: `commitlint` проверяет их в
-  `commit-msg` и в CI.
+  `commit-msg`.
 
-## Зависимости и зелёность CI
+## Обновление зависимостей вручную
 
-`main` всегда зелёный; красный PR не мержится, включая Dependabot. Полный
-playbook — [`docs/dependabot.md`](docs/dependabot.md), коротко:
+Dependabot удалён (ADR-021/022 в harness); `main` держим зелёным локальным гейтом.
 
-- зелёные PR мержатся `gh pr merge <N> --squash --delete-branch`, после
-  каждого — дождаться зелёного прогона в `main`;
-- устаревшие ветки Dependabot — `@dependabot rebase`;
-- связанные пакеты (react + типы, vite + plugin-react, pandas + dateutil,
-  pytest + pytest-asyncio, pydantic + pydantic-settings, typescript + tsconfig,
-  tailwind + postcss) обновляются одной веткой, а не по одному PR;
 - после обновлений локально: `npm run gate`, backend pytest, frontend
   `npx vitest run` и `npm run build`;
-- CI смотреть через `gh run watch <id> --exit-status`, а не «на глаз».
+- связанные пакеты (react + типы, vite + plugin-react, pandas + dateutil,
+  pytest + pytest-asyncio, pydantic + pydantic-settings, typescript + tsconfig,
+  tailwind + postcss) обновляются одной веткой, а не по одному пакету;
+- major-бампы — после чтения changelog и прогона полного гейта; решение
+  фиксировать в коммите (что проверили, чем рискуем).
 
 ## Данные dev-стенда — не в git
 

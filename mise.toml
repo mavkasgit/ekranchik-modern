@@ -1,4 +1,4 @@
-# Единый файл тулчейна: его читают и разработчик, и CI (см. docs/quality/gates.md).
+# Единый файл тулчейна (см. docs/quality/gates.md).
 # Версии CLI и рантаймов меняются только здесь; фактическое состояние — mise.lock.
 # JS-зависимости (oxlint, oxfmt, knip, commitlint, playwright) — в package.json,
 # Python-зависимости — в backend/requirements.txt. mise отвечает за интерпретатор
@@ -10,7 +10,7 @@
 # задачах — это интерпретатор venv, а не случайный глобальный PATH.
 
 [tools]
-# Точные пины: mise.lock фиксирует те же версии для CI (mise install --locked).
+# Точные пины: mise.lock фиксирует те же версии (mise install --locked).
 node = "26.13.0"
 ruff = "0.17.4"
 hk = "2.12.0"

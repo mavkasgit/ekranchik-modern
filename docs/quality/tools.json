@@ -19,13 +19,12 @@
         "reactuse-diff",
         "pre-commit",
         "pre-push",
-        "commit-msg",
-        "ci"
+        "commit-msg"
       ],
       "blocking": true,
       "reviewed": "2026-11-20",
       "source": "https://github.com/jdx/hk",
-      "why": "запускает статические шаги hk.pkl: один рецепт для локального гейта, pre-commit, pre-push и CI",
+      "why": "запускает статические шаги hk.pkl: один рецепт для локального гейта, pre-commit и pre-push",
       "limitations": "версия закреплена дважды — в mise.toml и в amends-URL hk.pkl; расхождение ловит review, а не registry-check. В .githooks/ хуки делегируют в `hk run <hook> --from-hook`."
     },
     {
@@ -102,7 +101,7 @@
       "blocking": true,
       "reviewed": "2026-11-20",
       "source": "https://github.com/jdx/jactionlint",
-      "why": "корректность, security и policy GitHub Actions, включая dependabot-cooldown",
+      "why": "корректность, security и policy GitHub Actions для релизного workflow",
       "limitations": "8 правил release-full-installer.yml скрыты до ревизии 2027-05-01 (.github/jactionlint.yaml)"
     },
     {
@@ -132,12 +131,12 @@
       "version": "^21.3.0",
       "pinned_in": "package.json",
       "pinned_as": "@commitlint/cli",
-      "runs_in": ["commit-msg", "ci"],
+      "runs_in": ["commit-msg"],
       "blocking": true,
       "reviewed": "2026-11-20",
       "source": "https://commitlint.js.org/",
-      "why": "Conventional Commits в хуке commit-msg и в CI: формат сообщения проверяется до появления коммита",
-      "limitations": "обходится `git commit --no-verify`; авто-мержи хук не проходят, источник правды — CI. Версия — диапазон ^, конфиг — @commitlint/config-conventional"
+      "why": "Conventional Commits в хуке commit-msg: формат сообщения проверяется до появления коммита",
+      "limitations": "обходится `git commit --no-verify`; авто-мержи хук не проходят, источник правды — review. Версия — диапазон ^, конфиг — @commitlint/config-conventional"
     },
     {
       "name": "playwright",
@@ -195,8 +194,7 @@
         "backend-tests",
         "frontend-unit",
         "frontend-build",
-        "prove-checks",
-        "ci"
+        "prove-checks"
       ],
       "blocking": true,
       "reviewed": "2026-11-20",

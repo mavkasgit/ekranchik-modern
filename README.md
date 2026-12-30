@@ -96,7 +96,7 @@
 mise trust
 mise install
 mise run install   # npm ci + frontend ci + backend/.venv
-mise run check     # полный гейт, как в CI
+mise run check     # полный гейт
 mise run dev       # стенд :8013 + :5173
 ```
 

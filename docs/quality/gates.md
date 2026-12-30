@@ -7,12 +7,12 @@
 ## Команды
 
 ```bash
-mise install        # поставить инструменты из mise.toml (та же версия, что в CI)
+mise install        # поставить инструменты из mise.toml
 mise run install    # npm ci + frontend ci + backend/.venv
 mise run hooks      # один раз на клон: core.hooksPath=.githooks (pre-commit/pre-push/commit-msg)
 
 npm run gate:fast   # ярус fast: статика по всему репозиторию, офлайн (бюджет 60 с)
-npm run gate        # полный гейт: fast + pytest + vitest + vite build + ратчеты; ровно это запускает CI
+npm run gate        # полный гейт: fast + pytest + vitest + vite build + ратчеты
 npm run gate:e2e    # полный гейт + Playwright; нужен живой стенд и Chrome с CDP :9222
 npm run doctor      # PATH, инструменты, docs-sync, чистота рабочего дерева
 npm run check:docs  # только сверка карты защит с шагами гейта
@@ -21,18 +21,17 @@ npm run prove-checks    # доказать красный ход: внести �
 npm run fix         # безопасные автофиксы (ruff, oxfmt, jactionlint); дифф перечитать
 ```
 
-`npm run gate` — один вход: его вызывает CI, на него же смотрит агент перед
-ответом «готово». Быстрый ярус — отдельная команда `npm run gate:fast`; `gate`
+`npm run gate` — один вход: на него смотрит агент перед ответом «готово». Быстрый ярус — отдельная команда `npm run gate:fast`; `gate`
 и `gate:e2e` накопительные. `mise run check` / `mise run gate` — тонкие алиасы
 этих команд, чтобы привычка не расходилась с контрактом.
 
 ## Три уровня
 
-| Уровень | Команда             | Когда                         | Что запускается                                                                                                        | Бюджет          |
-| ------- | ------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `fast`  | `npm run gate:fast` | быстрый цикл, `pre-push`      | ruff, oxfmt, oxlint, betterleaks, shellcheck, hadolint, jactionlint, knip, tsc, docs-sync, registry-check — всё офлайн | ≤ 60 с          |
-| `gate`  | `npm run gate`      | CI на push/PR, перед «готово» | `fast` + modern-web, reactuse-diff, pytest, vitest, `vite build`                                                       | минуты          |
-| `e2e`   | `npm run gate:e2e`  | вручную или ночью             | `gate` + Playwright (нужен стенд :8013/:5173 и Chrome CDP :9222)                                                       | отдельный стенд |
+| Уровень | Команда             | Когда                    | Что запускается                                                                                                        | Бюджет          |
+| ------- | ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `fast`  | `npm run gate:fast` | быстрый цикл, `pre-push` | ruff, oxfmt, oxlint, betterleaks, shellcheck, hadolint, jactionlint, knip, tsc, docs-sync, registry-check — всё офлайн | ≤ 60 с          |
+| `gate`  | `npm run gate`      | перед «готово»           | `fast` + modern-web, reactuse-diff, pytest, vitest, `vite build`                                                       | минуты          |
+| `e2e`   | `npm run gate:e2e`  | вручную                  | `gate` + Playwright (нужен стенд :8013/:5173 и Chrome CDP :9222)                                                       | отдельный стенд |
 
 Список статических шагов не дублируется в JS: хозяин — `hk.pkl`, а `gate.mjs`
 запускает `hk check --all --step <имя>`. Поэтому новый линтер добавляется в
@@ -52,45 +51,40 @@ npm run fix         # безопасные автофиксы (ruff, oxfmt, jact
 делегируют в `hk run <hook> --from-hook`; включает их `mise run hooks`
 (`git config core.hooksPath .githooks`) — один раз на клон, поэтому формат
 коммита проверяется у всех, а не только у того, кто запускал `hk install`.
-CI вызывает `npm run gate`, а не свою копию шагов. `commitlint` в PR проверяет
-весь диапазон `base..head`, при push в `main` — последний коммит: история до
-внедрения гейта (2026-11-03) не переписана и служит бейзлайном.
+`npm run gate` — единственный вход; отдельного CI-контроля больше нет
+(ADR-021/022 в harness). `commitlint` проверяет сообщение в хуке `commit-msg`.
 
 ## Карта шагов
 
 Список между маркерами сверяется с `STEPS` из [`scripts/gate.mjs`](../../scripts/gate.mjs)
-машинно (`npm run check:docs`, шаг `docs-sync`): имя, ярус, CI и колонка
+машинно (`npm run check:docs`, шаг `docs-sync`): имя, ярус и колонка
 «Доказано падает». Имя шага — первая ячейка строки в бэктиках и сравнивается
 **точно**, а не по подстроке: `docs-lint-renamed` не засчитывается за `docs-lint`.
 Добавили шаг — внесите строку; убрали — уберите.
 
 <!-- gate-steps:start -->
 
-| Шаг              | Ярус | Что ловит                                                                                       | CI                                                      | Блокирует                                                    | Доказано падает                     |
-| ---------------- | ---- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------- |
-| `docs-sync`      | fast | шаг в коде без строки в карте и наоборот, шаг без доказательства                                | check.yml                                               | да                                                           | `proven-checks.json#docs-sync`      |
-| `registry-check` | fast | версия в `tools.json` ≠ пин, неизвестное место запуска, шаг с инструментом без записи в реестре | check.yml                                               | да                                                           | `proven-checks.json#registry-check` |
-| `ruff`           | fast | ошибки Python (E4/E7/E9/F/I/UP/B/C4/SIM)                                                        | check.yml                                               | да                                                           | `proven-checks.json#ruff`           |
-| `oxfmt`          | fast | расхождение формата js/ts/md/yaml/toml/json/html/css                                            | check.yml                                               | да                                                           | `proven-checks.json#oxfmt`          |
-| `oxlint`         | fast | категория correctness и `no-unused-vars` в JS/TS                                                | check.yml                                               | да                                                           | `proven-checks.json#oxlint`         |
-| `betterleaks`    | fast | закоммиченный секрет                                                                            | check.yml                                               | да                                                           | `proven-checks.json#betterleaks`    |
-| `shellcheck`     | fast | ошибки и переносимость shell                                                                    | check.yml                                               | да                                                           | `proven-checks.json#shellcheck`     |
-| `hadolint`       | fast | практики Dockerfile                                                                             | check.yml                                               | да                                                           | `proven-checks.json#hadolint`       |
-| `jactionlint`    | fast | корректность, security и policy GitHub Actions                                                  | check.yml                                               | да                                                           | `proven-checks.json#jactionlint`    |
-| `knip`           | fast | неиспользуемые файлы, экспорты и dev-зависимости                                                | check.yml                                               | да                                                           | `proven-checks.json#knip`           |
-| `tsc`            | fast | ошибка типов TypeScript (`--noEmit`, strict)                                                    | check.yml                                               | да                                                           | `proven-checks.json#tsc`            |
-| `modern-web`     | gate | новый legacy-паттерн веб-платформы сверх бейзлайна                                              | check.yml                                               | да; `missing` (сканер/сеть недоступны) — только с `--strict` | exempt: нужен сетевой сканер        |
-| `reactuse-diff`  | gate | новый ручной `matchMedia`/observers/clipboard вместо ReactUse                                   | check.yml                                               | да; `missing` (нет `origin/main`) — только с `--strict`      | `proven-checks.json#reactuse-diff`  |
-| `backend-tests`  | gate | регрессия backend (pytest, in-memory sqlite)                                                    | check.yml                                               | да                                                           | `proven-checks.json#backend-tests`  |
-| `frontend-unit`  | gate | регрессия frontend (vitest run)                                                                 | check.yml                                               | да                                                           | `proven-checks.json#frontend-unit`  |
-| `frontend-build` | gate | production-сборка (`vite build`, без повторного `tsc -b`)                                       | check.yml                                               | да                                                           | `proven-checks.json#frontend-build` |
-| `e2e-playwright` | e2e  | сломан пользовательский путь (smoke, catalog, live_demo)                                        | missing: e2e требует живого стенда и Chrome с CDP :9222 | да, если стенд жив; `missing` — только с `--strict`          | exempt: нужен живой стенд           |
+| Шаг              | Ярус | Что ловит                                                                                       | Блокирует                                                    | Доказано падает                     |
+| ---------------- | ---- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------- |
+| `docs-sync`      | fast | шаг в коде без строки в карте и наоборот, шаг без доказательства                                | да                                                           | `proven-checks.json#docs-sync`      |
+| `registry-check` | fast | версия в `tools.json` ≠ пин, неизвестное место запуска, шаг с инструментом без записи в реестре | да                                                           | `proven-checks.json#registry-check` |
+| `ruff`           | fast | ошибки Python (E4/E7/E9/F/I/UP/B/C4/SIM)                                                        | да                                                           | `proven-checks.json#ruff`           |
+| `oxfmt`          | fast | расхождение формата js/ts/md/yaml/toml/json/html/css                                            | да                                                           | `proven-checks.json#oxfmt`          |
+| `oxlint`         | fast | категория correctness и `no-unused-vars` в JS/TS                                                | да                                                           | `proven-checks.json#oxlint`         |
+| `betterleaks`    | fast | закоммиченный секрет                                                                            | да                                                           | `proven-checks.json#betterleaks`    |
+| `shellcheck`     | fast | ошибки и переносимость shell                                                                    | да                                                           | `proven-checks.json#shellcheck`     |
+| `hadolint`       | fast | практики Dockerfile                                                                             | да                                                           | `proven-checks.json#hadolint`       |
+| `jactionlint`    | fast | корректность, security и policy GitHub Actions                                                  | да                                                           | `proven-checks.json#jactionlint`    |
+| `knip`           | fast | неиспользуемые файлы, экспорты и dev-зависимости                                                | да                                                           | `proven-checks.json#knip`           |
+| `tsc`            | fast | ошибка типов TypeScript (`--noEmit`, strict)                                                    | да                                                           | `proven-checks.json#tsc`            |
+| `modern-web`     | gate | новый legacy-паттерн веб-платформы сверх бейзлайна                                              | да; `missing` (сканер/сеть недоступны) — только с `--strict` | exempt: нужен сетевой сканер        |
+| `reactuse-diff`  | gate | новый ручной `matchMedia`/observers/clipboard вместо ReactUse                                   | да; `missing` (нет `origin/main`) — только с `--strict`      | `proven-checks.json#reactuse-diff`  |
+| `backend-tests`  | gate | регрессия backend (pytest, in-memory sqlite)                                                    | да                                                           | `proven-checks.json#backend-tests`  |
+| `frontend-unit`  | gate | регрессия frontend (vitest run)                                                                 | да                                                           | `proven-checks.json#frontend-unit`  |
+| `frontend-build` | gate | production-сборка (`vite build`, без повторного `tsc -b`)                                       | да                                                           | `proven-checks.json#frontend-build` |
+| `e2e-playwright` | e2e  | сломан пользовательский путь (smoke, catalog, live_demo)                                        | да, если стенд жив; `missing` — только с `--strict`          | exempt: нужен живой стенд           |
 
 <!-- gate-steps:end -->
-
-Колонка «CI» — не проза: `docs-sync` сверяет её с полем `ci` в `STEPS`.
-`check.yml` значит «шаг живёт в CI-прогоне `npm run gate`»; `missing: причина`
-— шаг в CI намеренно не выполняется, пока нет стенда.
 
 ## Доказательства
 
@@ -135,7 +129,7 @@ CI вызывает `npm run gate`, а не свою копию шагов. `com
 - `pinned_in` + `pinned_as` — ключ в TOML или имя пакета в `package.json`;
   `pinned_pattern` — регулярное выражение с одной группой (пины вида `FROM python:3.14-slim`);
 - `runs_in` — имена шагов гейта или слоты `pre-commit` / `pre-push` /
-  `commit-msg` / `ci`; неизвестное место запуска — **red**;
+  `commit-msg`; неизвестное место запуска — **red**;
 - шаг с полем `tool` без записи в реестре — **red**; `blocking: true` без
   места запуска — **red**;
 - `reviewed` старше 180 дней — `warn`, а не молчание.
@@ -145,19 +139,19 @@ CI вызывает `npm run gate`, а не свою копию шагов. `com
 
 ## Что проверяется
 
-| Инструмент  | Область                                     | Конфиг                                                                | Что ловит                                      |
-| ----------- | ------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
-| Ruff        | `backend/**/*.py`, `scripts/**/*.py`        | `backend/ruff.toml` (backend), `ruff.toml` (scripts, extends backend) | E4/E7/E9/F/I/UP/B/C4/SIM + формат              |
-| Oxlint      | JS/TS/MTS                                   | `.oxlintrc.json`                                                      | категория correctness, `no-unused-vars`        |
-| oxfmt       | js/ts/md/yaml/toml/json/html/css            | `.oxfmtrc.json`                                                       | формат (Prettier-совместимый)                  |
-| Knip        | JS/TS                                       | `knip.json`                                                           | неиспользуемые файлы, экспорты, зависимости    |
-| TypeScript  | `frontend/**/*.{ts,tsx}`                    | `frontend/tsconfig.json`                                              | `tsc --noEmit`, `strict`                       |
-| betterleaks | весь репозиторий                            | —                                                                     | закоммиченные секреты                          |
-| ShellCheck  | `**/*.sh`                                   | —                                                                     | ошибки и переносимость shell                   |
-| Hadolint    | `**/Dockerfile*`                            | `.hadolint.yaml`                                                      | практики Dockerfile                            |
-| jactionlint | `.github/workflows/*.yml`, `dependabot.yml` | `.github/jactionlint.yaml`                                            | корректность, security и policy GitHub Actions |
-| commitlint  | сообщения коммитов                          | `commitlint.config.js`                                                | Conventional Commits                           |
-| OSV-Scanner | lock-файлы                                  | —                                                                     | известные уязвимости (только по расписанию)    |
+| Инструмент  | Область                                        | Конфиг                                                                | Что ловит                                      |
+| ----------- | ---------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- |
+| Ruff        | `backend/**/*.py`, `scripts/**/*.py`           | `backend/ruff.toml` (backend), `ruff.toml` (scripts, extends backend) | E4/E7/E9/F/I/UP/B/C4/SIM + формат              |
+| Oxlint      | JS/TS/MTS                                      | `.oxlintrc.json`                                                      | категория correctness, `no-unused-vars`        |
+| oxfmt       | js/ts/md/yaml/toml/json/html/css               | `.oxfmtrc.json`                                                       | формат (Prettier-совместимый)                  |
+| Knip        | JS/TS                                          | `knip.json`                                                           | неиспользуемые файлы, экспорты, зависимости    |
+| TypeScript  | `frontend/**/*.{ts,tsx}`                       | `frontend/tsconfig.json`                                              | `tsc --noEmit`, `strict`                       |
+| betterleaks | весь репозиторий                               | —                                                                     | закоммиченные секреты                          |
+| ShellCheck  | `**/*.sh`                                      | —                                                                     | ошибки и переносимость shell                   |
+| Hadolint    | `**/Dockerfile*`                               | `.hadolint.yaml`                                                      | практики Dockerfile                            |
+| jactionlint | `.github/workflows/release-full-installer.yml` | `.github/jactionlint.yaml`                                            | корректность, security и policy GitHub Actions |
+| commitlint  | сообщения коммитов                             | `commitlint.config.js`                                                | Conventional Commits                           |
+| OSV-Scanner | lock-файлы                                     | —                                                                     | известные уязвимости (вручную по команде)      |
 
 ## Бейзлайны и исключения
 
@@ -167,15 +161,16 @@ CI вызывает `npm run gate`, а не свою копию шагов. `com
 
 | Где                        | Что скрыто                                                                                                                                                                                 | Почему                                                                                              | Ревизия      |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------ |
-| `.github/jactionlint.yaml` | 8 правил для `release-full-installer.yml`: concurrency-limits, excessive-permissions, missing-timeout, unpinned-uses, artipacked, cache-poisoning, template-injection, superfluous-actions | файл в активной правке хозяина; `check.yml` уже написан без исключений                              | `2027-05-01` |
+| `.github/jactionlint.yaml` | 8 правил для `release-full-installer.yml`: concurrency-limits, excessive-permissions, missing-timeout, unpinned-uses, artipacked, cache-poisoning, template-injection, superfluous-actions | файл в активной правке хозяина                                                                      | `2027-05-01` |
+| `knip.json`                | `@commitlint/cli` в `ignoreDependencies`                                                                                                                                                   | commitlint используется в `hk.pkl` (хук `commit-msg`), knip не читает pkl                           | `2027-05-01` |
 | `.hadolint.yaml`           | DL3008 (pin apt-версий), DL3015 (`--no-install-recommends`)                                                                                                                                | пин версий замедляет сборку, а `--no-install-recommends` меняет состав пакетов; решение за хозяином | `2027-05-01` |
 | `.oxlintrc.json`           | 19 срабатываний `react/*` и `react-hooks/exhaustive-deps` в 7 старых файлах                                                                                                                | правила React Compiler требуют отдельного рефакторинга экранов; новые файлы проверяются             | `2027-05-01` |
 | `knip.json`                | `frontend/src/components/ui/**`, `src/hooks/use-toast.ts`                                                                                                                                  | сгенерированные компоненты shadcn/ui, неиспользуемость — норма библиотеки                           | —            |
 | `backend/ruff.toml`        | E402 в `alembic/**` и конфестах pytest                                                                                                                                                     | импорты намеренно идут после настройки `sys.path`                                                   | —            |
-| OSV-скан                   | 51 уязвимость в 10 пакетах (на 2026-11-03)                                                                                                                                                 | после миграции зависимостей; скан идёт по расписанию и обновляет картину                            | `2027-05-01` |
+| OSV-скан                   | 51 уязвимость в 10 пакетах (на 2026-11-03)                                                                                                                                                 | после миграции зависимостей; скан запускается вручную                                               | `2027-05-01` |
 
-OSV-скан намеренно не блокирует PR: новая advisory не должна красить сборку без
-изменений в коде. Он запускается по понедельникам и артефактом отдаёт отчёт.
+OSV-скан не входит в гейт: новая advisory не должна красить сборку без изменений
+в коде. Запускается вручную: `osv-scanner scan source ...`.
 
 ## Что не внедрено
 
@@ -184,7 +179,7 @@ OSV-скан намеренно не блокирует PR: новая advisory 
 
 - **.NET SDK analyzers** — `EkranchikKiosk` и `EkranchikServer` собираются под
   Windows (WinForms), их сборка и так идёт в релизном пайплайне; отдельный
-  линтер на ubuntu-CI сломал бы Matrix.
+  линтер на Linux-сборке сломал бы Matrix.
 - **ty / deptry / import-linter** — следующий этап для backend: сначала
   зелёный Ruff, потом типы и контракты импортов.
 - **dependency-cruiser** — границы модулей фронтенда пока держатся структурой
@@ -195,15 +190,15 @@ OSV-скан намеренно не блокирует PR: новая advisory 
 - **diff-cover** — покрытие тестами не гейтится: backend-тесты уже есть,
   но порог не выбран.
 - **check-jsonschema / conftest** — JSON/YAML-конфиги валидируются самими
-  инструментами (mise, hk, jactionlint, Dependabot).
+  инструментами (mise, hk, jactionlint).
 - **agnix** — линтер `AGENTS.md`; правила для агентов появились позже, кандидат
   на следующий заход.
 - **lychee / typos / rumdl** — ссылки и опечатки в документации пока не гейтятся.
 - **oasdiff / vacuum** — OpenAPI-схема не публикуется как контракт.
 - **schemalens / squawk** — миграции Alembic + SQLite; squawk только PostgreSQL.
 - **syncpack** — workspace-монорепо нет, у корня и `frontend` свои lock-файлы.
-- **Renovate** — заменён на Dependabot: он уже настроен с `cooldown` и группами,
-  а jactionlint проверяет `dependabot-cooldown`.
+- **Renovate / Dependabot** — не используются: CI и Dependabot удалены
+  (ADR-021/022 в harness), обновления зависимостей — вручную.
 
 ## Сгенерированные файлы
 
@@ -250,9 +245,9 @@ npm run gate:fast          # ruff: F401 → exit 1
 git checkout -- backend/app/main.py
 
 # workflow: jactionlint
-printf 'bogus-key: true\n' >> .github/workflows/check.yml
+printf 'bogus-key: true\n' >> .github/workflows/release-full-installer.yml
 npm run gate:fast          # jactionlint: unexpected key → exit 1
-git checkout -- .github/workflows/check.yml
+git checkout -- .github/workflows/release-full-installer.yml
 
 # типы: tsc
 printf 'const broken: number = "no";\nconsole.log(broken);\n' >> frontend/src/main.tsx

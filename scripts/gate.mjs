@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Один вход в качество. `npm run gate` — то же, что запускает CI, `npm run
+// Один вход в качество. `npm run gate` — полный гейт, `npm run
 // gate:fast` — pre-push и быстрый локальный цикл, `npm run gate:e2e` —
 // отдельный стенд.
 //
@@ -15,8 +15,7 @@
 // Шаг — это данные, а не проза. Контракт полей (harness/rules/quality-gates.md):
 //   name — ключ для docs/quality/gates.md и docs/quality/proven-checks.json;
 //   tier — fast|gate|e2e;
-//   command — точная команда, одна и та же локально и в CI;
-//   ci — где шаг живёт в CI (workflow или `npm run gate`, если отдельного нет);
+//   command — точная команда, одна и та же при любом запуске;
 //   what — что ломается без шага, одной фразой.
 //
 // Гейт ничего не правит: `hk check` по конвенции только докладывает, а
@@ -35,8 +34,7 @@ const FAST_BUDGET_MS = 60_000;
  * @typedef {object} Step
  * @property {string} name        stable id; обязан совпадать со строкой карты защит
  * @property {"fast"|"gate"|"e2e"} tier
- * @property {string} command     команда целиком; локально и в CI одна и та же
- * @property {string} ci          workflow или `npm run gate`, если шаг только в гейте
+ * @property {string} command     команда целиком; одна и та же при любом запуске
  * @property {string} what        что ломается, если шаг убрать
  * @property {string} [tool]      исполняемый файл в начале command, наличие проверяем
  * @property {string} [cwd]       относительно корня репозитория
@@ -53,14 +51,12 @@ export const STEPS = [
     name: "docs-sync",
     tier: "fast",
     command: "node scripts/check-docs.mjs",
-    ci: "check.yml",
     what: "шаг в STEPS без строки в карте защит, строка без шага, или шаг без доказательства",
   },
   {
     name: "registry-check",
     tier: "fast",
     command: "node scripts/check-registry.mjs",
-    ci: "check.yml",
     what: "версия в tools.json ≠ пин, шаг с инструментом без записи в реестре, blocking без места запуска",
   },
   {
@@ -68,7 +64,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step ruff",
     tool: "hk",
-    ci: "check.yml",
     what: "ошибки Python (ruff: E4/E7/E9/F/I/UP/B/C4/SIM)",
   },
   {
@@ -76,7 +71,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step oxfmt",
     tool: "hk",
-    ci: "check.yml",
     what: "расхождение формата (js/ts/md/yaml/toml/json/html/css)",
   },
   {
@@ -84,7 +78,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step oxlint",
     tool: "hk",
-    ci: "check.yml",
     what: "категория correctness и no-unused-vars в JS/TS",
   },
   {
@@ -92,7 +85,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step betterleaks",
     tool: "hk",
-    ci: "check.yml",
     what: "закоммиченный секрет (ключ, токен, пароль)",
   },
   {
@@ -100,7 +92,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step shellcheck",
     tool: "hk",
-    ci: "check.yml",
     what: "ошибки и переносимость shell-скриптов",
   },
   {
@@ -108,7 +99,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step hadolint",
     tool: "hk",
-    ci: "check.yml",
     what: "практики Dockerfile",
   },
   {
@@ -116,7 +106,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step jactionlint",
     tool: "hk",
-    ci: "check.yml",
     what: "корректность, security и policy GitHub Actions",
   },
   {
@@ -124,7 +113,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step knip",
     tool: "hk",
-    ci: "check.yml",
     what: "неиспользуемые файлы, экспорты и dev-зависимости",
   },
   {
@@ -132,7 +120,6 @@ export const STEPS = [
     tier: "fast",
     command: "hk check --all --step tsc",
     tool: "hk",
-    ci: "check.yml",
     what: "ошибка типов TypeScript (tsc --noEmit, strict)",
   },
 
@@ -142,7 +129,6 @@ export const STEPS = [
     tier: "gate",
     command: "hk check --all --step modern-web",
     tool: "hk",
-    ci: "check.yml",
     what: "новый legacy-паттерн веб-платформы сверх docs/quality/modern-web-baseline.json",
     // 2 = сканер недоступен (сеть/пакет): это missing, а не регресс кода.
     missingExitCodes: [2],
@@ -153,7 +139,6 @@ export const STEPS = [
     tier: "gate",
     command: "hk check --all --step reactuse-diff",
     tool: "hk",
-    ci: "check.yml",
     what: "новый ручной примитив (matchMedia, observers, clipboard) вместо ReactUse",
     // 2 = git не смог построить дифф: это missing, а не регресс кода.
     missingExitCodes: [2],
@@ -163,7 +148,6 @@ export const STEPS = [
     name: "backend-tests",
     tier: "gate",
     command: "npm run test:backend",
-    ci: "check.yml",
     what: "регрессия backend (pytest, in-memory sqlite, без стенда)",
     timeout: 900_000,
   },
@@ -171,7 +155,6 @@ export const STEPS = [
     name: "frontend-unit",
     tier: "gate",
     command: "npm run test:frontend",
-    ci: "check.yml",
     what: "регрессия frontend (vitest run)",
     timeout: 600_000,
   },
@@ -181,7 +164,6 @@ export const STEPS = [
     // build:vite — только vite build: типы уже прогнал шаг tsc,
     // повторный `tsc -b` в `frontend run build` дублировал бы работу.
     command: "npm --prefix frontend run build:vite",
-    ci: "check.yml",
     what: "production-сборка frontend (vite build) падает",
     timeout: 600_000,
   },
@@ -191,7 +173,6 @@ export const STEPS = [
     name: "e2e-playwright",
     tier: "e2e",
     command: "npm run test:e2e",
-    ci: "missing: e2e требует живого стенда и Chrome с CDP :9222",
     what: "сломан пользовательский путь (Playwright: smoke, catalog, live_demo)",
     requires: [
       "http://127.0.0.1:8013/health",
@@ -370,7 +351,7 @@ async function main() {
 
   if (opts.list) {
     for (const step of STEPS) {
-      console.log(`${step.tier.padEnd(4)} ${step.name.padEnd(20)} ${step.what} [${step.ci}]`);
+      console.log(`${step.tier.padEnd(4)} ${step.name.padEnd(20)} ${step.what}`);
     }
     return;
   }
@@ -394,7 +375,7 @@ async function main() {
   const results = [];
   for (const step of steps) {
     const outcome = await runStep(step);
-    results.push({ name: step.name, tier: step.tier, ci: step.ci, ...outcome });
+    results.push({ name: step.name, tier: step.tier, ...outcome });
     if (opts.json) continue;
     const label = `${String(results.length).padStart(2)}/${String(steps.length).padEnd(2)} ${step.name}`;
     if (outcome.status === "ok") {

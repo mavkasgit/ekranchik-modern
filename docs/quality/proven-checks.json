@@ -108,11 +108,11 @@
     },
     {
       "step": "jactionlint",
-      "violation": "неизвестный ключ workflow в конце .github/workflows/check.yml",
+      "violation": "неизвестный ключ workflow в конце .github/workflows/release-full-installer.yml",
       "apply": [
         {
           "append": {
-            "path": ".github/workflows/check.yml",
+            "path": ".github/workflows/release-full-installer.yml",
             "content": "\nbogus-key: true\n"
           }
         }
@@ -202,7 +202,7 @@
   "exempt": [
     {
       "step": "modern-web",
-      "reason": "сканер modern-web-guidance@latest запускается через npx и требует сети; доказательство станет возможным, когда сканер появится в mise.toml с пином и офлайн-кэшем (или отдельным сетевым шагом в CI)",
+      "reason": "сканер modern-web-guidance@latest запускается через npx и требует сети; доказательство станет возможным, когда сканер появится в mise.toml с пином и офлайн-кэшем",
       "reviewed": "2026-11-20",
       "expires": "2027-05-01"
     },

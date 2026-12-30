@@ -18,7 +18,7 @@ import { STEPS } from "./gate.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REGISTRY = path.join(ROOT, "docs/quality/tools.json");
 const FRESH_DAYS = 180;
-const HOOK_SLOTS = new Set(["pre-commit", "pre-push", "commit-msg", "prove-checks", "ci"]);
+const HOOK_SLOTS = new Set(["pre-commit", "pre-push", "commit-msg", "prove-checks"]);
 const KNOWN_STEPS = new Set(STEPS.map((step) => step.name));
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
