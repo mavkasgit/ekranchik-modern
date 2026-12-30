@@ -8,6 +8,11 @@ if [ "${HK:-1}" = "0" ]; then
   exit 0
 fi
 
+# Merge/rebase-коммиты не проверяются (контракт хуков, CONTRACT.md).
+if [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] || [ -f "$(git rev-parse --git-dir)/REBASE_HEAD" ]; then
+  exit 0
+fi
+
 if command -v mise >/dev/null 2>&1; then
   exec mise exec -- hk run commit-msg --from-hook "$@"
 fi
