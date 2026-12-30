@@ -107,7 +107,7 @@
     },
     {
       "name": "knip",
-      "version": "^6.44.2",
+      "version": "^6.57.0",
       "pinned_in": "package.json",
       "runs_in": ["knip", "pre-push"],
       "blocking": true,
@@ -118,7 +118,7 @@
     },
     {
       "name": "typescript",
-      "version": "~7.0.2",
+      "version": "~7.1.2",
       "pinned_in": "frontend/package.json",
       "runs_in": ["tsc", "pre-push"],
       "blocking": true,
@@ -129,7 +129,7 @@
     },
     {
       "name": "commitlint",
-      "version": "^21.2.4",
+      "version": "^21.3.0",
       "pinned_in": "package.json",
       "pinned_as": "@commitlint/cli",
       "runs_in": ["commit-msg", "ci"],
@@ -141,7 +141,7 @@
     },
     {
       "name": "playwright",
-      "version": "^1.65.0",
+      "version": "^1.66.1",
       "pinned_in": "package.json",
       "pinned_as": "@playwright/test",
       "runs_in": ["e2e-playwright"],
@@ -165,7 +165,7 @@
     },
     {
       "name": "vitest",
-      "version": "^5.1.0",
+      "version": "^5.1.2",
       "pinned_in": "frontend/package.json",
       "runs_in": ["frontend-unit"],
       "blocking": true,
@@ -176,7 +176,7 @@
     },
     {
       "name": "vite",
-      "version": "^8.3.6",
+      "version": "^8.4.4",
       "pinned_in": "frontend/package.json",
       "runs_in": ["frontend-build"],
       "blocking": true,
