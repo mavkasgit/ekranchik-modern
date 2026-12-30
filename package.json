@@ -28,6 +28,7 @@
     "check:docs": "node scripts/check-docs.mjs",
     "check:registry": "node scripts/check-registry.mjs",
     "prove-checks": "node scripts/prove-checks.mjs",
+    "check:canon": "node scripts/check-canon.mjs",
     "doctor": "node scripts/gate.mjs --doctor",
     "fix": "hk fix --all",
     "report:photos": "node scripts/run-python.js ../scripts/photo-match-report.py",

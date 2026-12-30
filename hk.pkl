@@ -1,9 +1,9 @@
 amends "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Builtins.pkl"
 
-// Три уровня проверки (dev-quality-gates):
-//   pre-commit  — быстрые шаги из steps по staged-файлам, с автофиксом;
-//   pre-push    — те же проверки на всём пуше + дорогие шаги (knip, tsc);
+// Три уровня проверки (dev-quality-gates, контракт хуков — harness/templates/gate/CONTRACT.md):
+//   pre-commit  — полный fast-ярус проекта (npm run gate:fast), без автофикса;
+//   pre-push    — полный герметичный гейт (npm run gate);
 //   check       — агрегатная команда локального прогона: mise run check (hk run check --all).
 
 local oxlint = (Step) {
@@ -67,19 +67,20 @@ hooks {
       ["reactuse-diff"] = reactuseDiff
     }
   }
-  ["pre-push"] {
+  ["pre-commit"] {
+    fix = false
     steps {
-      ["ruff"] = ruff
-      ["oxfmt"] = Builtins.oxfmt
-      ["oxlint"] = oxlint
-      ["betterleaks"] = Builtins.betterleaks
-      ["shellcheck"] = Builtins.shellcheck
-      ["hadolint"] = Builtins.hadolint
-      ["jactionlint"] = jactionlint
-      ["knip"] = knip
-      ["tsc"] = tsc
-      ["modern-web"] = modernWeb
-      ["reactuse-diff"] = reactuseDiff
+      ["gate:fast"] = new Step {
+        check = "npm run gate:fast"
+      }
+    }
+  }
+  ["pre-push"] {
+    fix = false
+    steps {
+      ["gate"] = new Step {
+        check = "npm run gate"
+      }
     }
   }
   ["commit-msg"] {

@@ -14,8 +14,9 @@
 //   node scripts/reactuse-diff.mjs --base origin/main
 //   node scripts/reactuse-diff.mjs --json
 //
-// CI: база берётся из GITHUB_BASE_REF. Локально: @{u} (upstream текущей ветки),
-// иначе HEAD — то есть незакоммиченные правки.
+// База: @{u} (upstream текущей ветки), иначе HEAD — то есть незакоммиченные
+// правки. Гейты только локальные: CI-воркфлоу для них не используются
+// (ADR-021; исключение — релизный ekranchik-modern, не гейт, ADR-022).
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -70,7 +71,6 @@ function codeOnly(line) {
 
 function resolveBase(explicit) {
   if (explicit) return explicit;
-  if (process.env.GITHUB_BASE_REF) return `origin/${process.env.GITHUB_BASE_REF}`;
   const up = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
   if (up.ok && up.out) return up.out;
   // Ветка без upstream: сравниваем с точкой ветвления от main/master.
@@ -178,7 +178,7 @@ function main() {
       console.error(`  + ${f.file}:${f.line}  ${f.rule} → ${f.hook}`);
     }
     console.error(
-      "  возьми хук из @siberiacancode/reactuse или пометь строку // reactuse-ok: <причина>",
+      "  возьми хук из @siberiacancode/reactuse (если пакета нет — установи) или пометь строку // reactuse-ok: <причина>",
     );
   } else {
     console.log(`reactuse-diff: ok — новых ручных примитивов нет (база ${base})`);

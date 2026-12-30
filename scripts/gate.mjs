@@ -60,6 +60,12 @@ export const STEPS = [
     what: "версия в tools.json ≠ пин, шаг с инструментом без записи в реестре, blocking без места запуска",
   },
   {
+    name: "canon-check",
+    tier: "fast",
+    command: "node scripts/check-canon.mjs",
+    what: "канонические копии гейта разошлись с scripts/gate-canon.json (sha256)",
+  },
+  {
     name: "ruff",
     tier: "fast",
     command: "hk check --all --step ruff",
