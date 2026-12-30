@@ -27,11 +27,11 @@ npm run fix         # безопасные автофиксы (ruff, oxfmt, jact
 
 ## Три уровня
 
-| Уровень | Команда             | Когда                    | Что запускается                                                                                                        | Бюджет          |
-| ------- | ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `fast`  | `npm run gate:fast` | быстрый цикл, `pre-push` | ruff, oxfmt, oxlint, betterleaks, shellcheck, hadolint, jactionlint, knip, tsc, docs-sync, registry-check — всё офлайн | ≤ 60 с          |
-| `gate`  | `npm run gate`      | перед «готово»           | `fast` + modern-web, reactuse-diff, pytest, vitest, `vite build`                                                       | минуты          |
-| `e2e`   | `npm run gate:e2e`  | вручную                  | `gate` + Playwright (нужен стенд :8013/:5173 и Chrome CDP :9222)                                                       | отдельный стенд |
+| Уровень | Команда             | Когда                      | Что запускается                                                                                                        | Бюджет          |
+| ------- | ------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `fast`  | `npm run gate:fast` | быстрый цикл, `pre-commit` | ruff, oxfmt, oxlint, betterleaks, shellcheck, hadolint, jactionlint, knip, tsc, docs-sync, registry-check — всё офлайн | ≤ 60 с          |
+| `gate`  | `npm run gate`      | перед «готово», `pre-push` | `fast` + modern-web, reactuse-diff, pytest, vitest, `vite build`                                                       | минуты          |
+| `e2e`   | `npm run gate:e2e`  | вручную                    | `gate` + Playwright (нужен стенд :8013/:5173 и Chrome CDP :9222)                                                       | отдельный стенд |
 
 Список статических шагов не дублируется в JS: хозяин — `hk.pkl`, а `gate.mjs`
 запускает `hk check --all --step <имя>`. Поэтому новый линтер добавляется в
@@ -44,15 +44,15 @@ npm run fix         # безопасные автофиксы (ruff, oxfmt, jact
 чистой машине после `mise install`, кроме `modern-web` (сеть) и
 `reactuse-diff` (нужен `origin/main`).
 
-Хуки — удобство, а не гейт: `pre-commit` (`hk`) проверяет staged-файлы и умеет
-`--fix` — это допустимо как ускоритель обратной связи; гейт же только читает.
-`pre-push` гоняет набор `hk` целиком (включая `modern-web`/`reactuse-diff`),
-`commit-msg` — `commitlint`. Сами хуки лежат в репозитории (`.githooks/`) и
-делегируют в `hk run <hook> --from-hook`; включает их `mise run hooks`
-(`git config core.hooksPath .githooks`) — один раз на клон, поэтому формат
-коммита проверяется у всех, а не только у того, кто запускал `hk install`.
-`npm run gate` — единственный вход; отдельного CI-контроля больше нет
-(ADR-021/022 в harness). `commitlint` проверяет сообщение в хуке `commit-msg`.
+Хуки подчиняются контракту harness (`templates/gate/CONTRACT.md`): `pre-commit`
+запускает полный fast-ярус (`npm run gate:fast`, read-only, без автофикса);
+`pre-push` — полный герметичный `npm run gate` (fast + gate, без e2e);
+`commit-msg` — `commitlint`, merge/rebase пропускаются. Сами хуки лежат в
+репозитории (`.githooks/`) и делегируют в `hk run <hook> --from-hook`; включает
+их `mise run hooks` (`git config core.hooksPath .githooks`) — один раз на клон,
+поэтому формат коммита проверяется у всех, а не только у того, кто запускал
+`hk install`. `npm run gate` — единственный вход; отдельного CI-контроля больше
+нет (ADR-021/022 в harness).
 
 ## Карта шагов
 
